@@ -7,19 +7,26 @@ import { Duel, ACTS, MAX_HEARTS, PEEK_COST } from './rules.js';
 import { insights, accuracy } from './insights.js';
 import { laneX } from './theatre.js';
 import * as say_ from './lines.js';
+import { Players } from './players.js';
+import * as account from './account.js';
 
 const $ = id => document.getElementById(id);
 const el = { game: $('game'), title: $('title'), go: $('go'), voice: $('voice'), slip: $('slip'), card: $('card'), hud: $('hud'), hearts: $('hearts'), peek: $('peek'), strings: $('strings'), odds: $('odds'), pops: $('pops'), flash: $('flash'), report: $('report'), pause: $('pause'), mute: $('mute') };
 const { HINTS, pct } = say_;
 
-// ---- what is remembered between visits (this browser only) -----------------------
-const KEY = 'taftia-oti-1';
-let store = { games: 0, wins: 0, moves: 0, hits: 0, seen: {}, brain: null, quiet: false };
-try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && typeof s === 'object') store = { ...store, ...s, seen: { ...s.seen } }; } catch (e) { /* first visit, or storage is off */ }
-const keep = () => { try { store.brain = store.moves ? brain.save() : null; localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* play on without memory */ } };
-
-const prior = unpack(PRIOR), brain = new Brain(prior);
-if (store.brain && !brain.load(store.brain)) { store.moves = 0; store.brain = null; }
+// ---- what is remembered between visits, for each player ---------------------------
+let box = null; try { box = localStorage; } catch (e) { /* storage is off: play on without memory */ }
+const players = new Players(box), prior = unpack(PRIOR), brain = new Brain(prior);
+let store, kept = '', user = null;
+const pack_ = () => { store.brain = store.moves ? brain.save() : null; return JSON.stringify(store); };
+const keep = () => { const s = pack_(); if (s === kept) return; kept = s; players.put(s); upload(players.now); };
+function recall() {
+  const s = players.data(); store = { games: 0, wins: 0, moves: 0, hits: 0, seen: {}, brain: null, quiet: false, ...s, seen: { ...s?.seen } };
+  brain.reset(); let ok = false; try { ok = !!store.brain && brain.load(store.brain); } catch (e) { brain.reset(); /* damaged save */ }
+  if (!ok) { store.moves = 0; store.brain = null; }
+  kept = pack_();
+}
+recall();
 
 const sound = new Sound(); if (store.quiet) sound.on = false;
 let stage, duel;
@@ -224,6 +231,7 @@ function report(won) {
   if (best) add('li', `My biggest surprise: I gave the lane you picked ${pct(best.p)}.`, ol);
   const more = add('div', '', R, 'acts'), cp = add('button', 'Copy result for a friend', more, 'link'); cp.onclick = async () => { const t = `I played “${say_.NAME}” against a neural network that learned my habits as I played. It guessed ${Math.round(share * 100)}% of my moves (blind guessing: 25%). My rank: ${say_.rank(share)}. How many of yours would it guess? ${location.origin + location.pathname}`; try { await navigator.clipboard.writeText(t); cp.textContent = 'Copied'; } catch (e) { cp.textContent = t; cp.style.userSelect = 'text'; } };
   const w = add('button', 'Wipe his memory', more, 'link'); w.onclick = () => { wipe(); w.textContent = 'Wiped. Next game, he won’t know you.'; w.disabled = true; };
+  const c = add('button', 'Change player', more, 'link'); c.id = 'change'; c.onclick = showPanel;
   const d = add('details', '', R); add('summary', 'How does he do it?', d);
   add('p', `The puppeteer is a small neural network, ${brain.w.length} weights, running inside your browser. Before the game it trained on thousands of simulated players. During the game it trains on you: after every strike it corrects its weights to match what you actually did. So far it has taken ${brain.steps} training steps on you.`, d);
   add('p', 'He locks his guess one beat before the strike. He can see where you’re standing and where the gold is, but not the lane you pick after that. When you peek, he doesn’t know it, and he learns nothing from that move.', d);
@@ -232,7 +240,56 @@ function report(won) {
 async function retry(id) { G.mode = 'show'; G.mercy++; duel.hearts = MAX_HEARTS; duel.buttons = 0; if (G.act < 2) stage.look.loose = G.act * 0.4; stage.look.gloat = 0; stage.goto('face', 0.9); stage.curtains(1, 1.3); await wait(1); alive(id); await tap(speak(say_.AGAIN[(G.mercy - 1) % 3])); alive(id); hush(); await begin(id, G.act); }
 function reset() { stage.curtains(0, 9); stage.curtain = 0; stage.hold(0); stage.mend(); stage.rise = 0; stage.goto('title', 0.01); stage.puppet.sit = 1; stage.free = 0; stage.put(1.5); G.first = false; }
 function wipe() { brain.reset(); store.moves = 0; store.hits = 0; store.wins = 0; store.brain = null; keep(); memory(); }
-function memory() { const m = $('memory'); m.hidden = !store.moves; if (store.moves) $('remembers').textContent = `He remembers ${store.moves} move${store.moves === 1 ? '' : 's'}.`; }
+function memory() { $('who').textContent = `Player: ${players.now.name}`; const m = $('memory'); m.hidden = !store.moves; if (store.moves) $('remembers').textContent = `He remembers ${store.moves} move${store.moves === 1 ? '' : 's'}.`; }
+
+// ---- players and accounts -----------------------------------------------------------
+const panel = $('panel'), status = text => { $('status').textContent = text; };
+// Uploads run one at a time, in order. One that fails is retried at the next sync, because the local copy is newer.
+let line = Promise.resolve();
+function upload(p) { const u = user; if (!u || (p.uid && p.uid !== u.uid)) return line; const go = line.then(async () => { if (user !== u || !players.list.includes(p)) return; await account.push(u.uid, p, players.read(p.k) || '{}'); p.uid = u.uid; players.save(); }); line = go.catch(() => {}); return go.catch(e => { status(account.explain(e)); return 'failed'; }); }
+function change(p) { keep(); players.now = p; players.save(); refresh(); }
+function refresh() { const quiet = store.quiet; recall(); store.quiet = quiet; kept = pack_(); G.first = !store.seen.done; memory(); drawPanel(); }
+async function onUser(u) {
+  user = u; players.signedIn = !!u; players.save(); drawPanel(); if (!u) return;
+  try {
+    const cloud = await account.pull(u.uid); if (user !== u) return;
+    keep(); const p = players.now, at = p.at, todo = players.merge(cloud, u.uid, G.mode === 'show' || G.mode === 'paused');
+    if (players.now !== p || p.at !== at) refresh(); else { memory(); drawPanel(); }
+    todo.forEach(upload);
+  } catch (e) { status(account.explain(e)); }
+}
+function drawPanel() {
+  const L = $('list'); L.textContent = '';
+  for (const p of players.list) {
+    const b = document.createElement('button'), n = document.createElement('b'), m = document.createElement('span'), k = p === players.now ? store.moves : players.moves(p);
+    n.textContent = p.name; n.dir = 'auto'; m.textContent = `${k} move${k === 1 ? '' : 's'}`; b.dataset.ga = 'choose_player'; b.setAttribute('aria-pressed', p === players.now); b.append(n, m); b.onclick = () => change(p); L.append(b);
+  }
+  $('drop').textContent = 'Delete player'; $('out').hidden = !user; $('in').hidden = !!user; $('mail').textContent = user ? `Signed in as ${user.email}` : '';
+}
+function showPanel() { status(''); $('name').value = ''; drawPanel(); panel.showModal(); account.load(onUser).catch(() => status('Accounts can’t be reached right now. Players on this device still work.')); }
+const attempt = fn => async () => { status(''); try { await account.load(onUser); await fn(); } catch (e) { status(account.explain(e)); } };
+const mail = () => $('email').value.trim(), pass = () => $('pass').value;
+$('who').onclick = showPanel; $('close').onclick = () => panel.close();
+$('add').onclick = () => { if (!$('name').value.trim()) return $('name').focus(); const p = players.add($('name').value); $('name').value = ''; change(p); keep(); upload(p); };
+$('rename').onclick = () => { if (!$('name').value.trim()) return $('name').focus(); players.rename(players.now, $('name').value); $('name').value = ''; upload(players.now); memory(); drawPanel(); };
+$('drop').onclick = async e => {
+  const p = players.now; if (e.target.textContent === 'Delete player') { e.target.textContent = `Delete ${p.name} and his memory of them?`; return; }
+  if (p.uid && p.uid === user?.uid) { try { await line; await account.remove(user.uid, p); } catch (x) { return status(account.explain(x)); } }
+  else if (p.uid) return status('Sign in to the account this player belongs to, then delete it.');
+  players.drop(p); refresh();
+};
+// Called straight from the click: browsers block a sign-in window that opens later.
+$('google').onclick = () => { status(''); account.google().catch(e => status(account.explain(e))); };
+$('in').onsubmit = e => { e.preventDefault(); attempt(async () => { await account.signIn(mail(), pass()); $('pass').value = ''; })(); };
+$('up').onclick = attempt(async () => { await account.signUp(mail(), pass()); $('pass').value = ''; });
+$('forgot').onclick = attempt(async () => { await account.reset(mail()); status('If that email has an account, a reset link is on its way.'); });
+$('leave').onclick = async () => {
+  const u = user; if (!u) return; keep(); const done = await Promise.all(players.list.filter(p => !p.uid || p.uid === u.uid).map(upload));
+  if (done.includes('failed')) return status('Not signed out: some players could not be saved to your account. Check your connection and try again.');
+  try { await account.signOut(); } catch (e) { return status(account.explain(e)); }
+  players.forget(u.uid); refresh();
+};
+if (players.signedIn) account.load(onUser).catch(() => { /* offline: play on with this device's copy */ });
 
 // ---- hands on the page ------------------------------------------------------------
 const laneAt = x => { let b = 0, d = 1e9; for (let l = 0; l < 4; l++) { const k = Math.abs(stage.project(laneX(l), 0.6, 0).x - x); if (k < d) { d = k; b = l; } } return b; };
@@ -251,6 +308,7 @@ el.peek.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropaga
 el.peek.addEventListener('click', e => { if (e.detail === 0) usePeek(); });
 function usePeek() { if (G.mode === 'show' && duel && !G.answer && duel.peek()) hud(); }
 addEventListener('keydown', e => {
+  if ($('panel').open) return;
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.code, i = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(k), j = ['KeyA', 'KeyS', 'KeyD', 'KeyF'].indexOf(k), lane = i >= 0 ? i : j;
   if (k === 'KeyM') return el.mute.click(); if (G.mode !== 'show') return;
   if (lane >= 0) press(lane); else if (k === 'ArrowLeft') press(Math.max(0, (duel?.lane ?? 1) - 1)); else if (k === 'ArrowRight') press(Math.min(3, (duel?.lane ?? 1) + 1)); else if (k === 'Space' || k === 'Enter' || k === 'ArrowUp') { if (document.activeElement?.tagName === 'BUTTON' && k !== 'ArrowUp' && document.activeElement !== el.peek) return; e.preventDefault(); if (G.tap || G.answer?.kind === 'any') press(duel ? duel.lane : 1); else usePeek(); } else return; e.preventDefault();
@@ -277,7 +335,7 @@ function raise(d) {
   if (d && d.brain && !store.moves && brain.load(d.brain)) { store.brain = d.brain; store.moves = d.moves | 0; store.wins = d.wins | 0; }
   requestAnimationFrame(() => requestAnimationFrame(() => {
     try { stage = new Stage($('view')); } catch (e) { $('title').querySelector('p').textContent = 'This browser can’t show 3D, and the stage needs it. Try opening the page in another browser.'; el.go.hidden = true; window.stageReady = true; return; }
-    window.game = { G, stage, sound, brain, duel, store, press, usePeek, view, insights };
+    window.game = { G, stage, sound, brain, duel, get store() { return store; }, press, usePeek, view, insights };
     stage.warm(); stage.puppet.sit = 1; stage.puppet.mood = 'smile'; stage.put(1.5); G.mode = 'title'; prev = performance.now(); stage.frame(0.016, view); el.game.classList.add('lit');
     el.go.disabled = false; el.go.textContent = 'Play'; memory(); window.stageReady = true; requestAnimationFrame(loop);
   }));

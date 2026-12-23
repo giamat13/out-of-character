@@ -23,7 +23,9 @@ Whatever you do, don't be yourself.
 - **The rival** (`brain.js`) is a network with 665 weights, written from scratch in plain JavaScript. It was trained on simulated players, and it trains on you after every strike.
 - **The stage** is built in code with three.js. There are no model or texture files.
 - **The music and sounds** are synthesized in the browser with Web Audio.
-- **Your moves** stay in your browser's local storage. The game sends nothing anywhere.
+- **Players.** He keeps a separate memory of each player, in your browser's local storage.
+- **Accounts** (`account.js`) are optional. If you sign in, your players are also saved in Firebase, so you have them on every device. `firestore.rules` lets each account reach only its own players.
+- **Analytics.** The site uses Google Analytics to count visits and button presses. It is never sent player names or emails.
 
 There is nothing to install or build. The files are plain JavaScript modules, so the page needs a web server. To run it locally:
 
@@ -31,7 +33,7 @@ There is nothing to install or build. The files are plain JavaScript modules, so
 python3 -m http.server 8000
 ```
 
-Then open http://localhost:8000.
+Then open http://localhost:8000. `node players.test.mjs` checks how players are saved and merged.
 
 ## Credits
 

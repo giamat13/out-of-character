@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <title>Out of Character</title>
 <meta name="description" content="The puppeteer is a real neural network that learns your habits as you play. Whatever you do, don’t be yourself.">
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-D3R990GXBV"></script>
+<script>
+window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}
+gtag('js',new Date());gtag('config','G-D3R990GXBV');
+// Which button was pressed. Player names and emails are never sent: buttons that show one have an id or data-ga.
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button,summary');if(b)gtag('event','button_click',{button:b.dataset.ga||b.id||b.textContent.trim().slice(0,40)})},true);
+</script>
 <link rel="canonical" href="https://outofcharacter.giamat13.com/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Out of Character">
@@ -17,6 +25,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="modulepreload" href="three.module.min.js">
+<link rel="modulepreload" href="account.js">
 <link rel="modulepreload" href="brain.js">
 <link rel="modulepreload" href="face.js">
 <link rel="modulepreload" href="fx.js">
@@ -25,6 +34,7 @@
 <link rel="modulepreload" href="lines.js">
 <link rel="modulepreload" href="main.js">
 <link rel="modulepreload" href="mind.js">
+<link rel="modulepreload" href="players.js">
 <link rel="modulepreload" href="prior.js">
 <link rel="modulepreload" href="puppet.js">
 <link rel="modulepreload" href="rules.js">
@@ -62,7 +72,8 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 .go{margin-top:2.6vh;min-height:58px;padding:0 38px 3px;font:700 36px/1 var(--poster);color:var(--ink);background:var(--sun);border-radius:4px;box-shadow:0 5px 0 #a96f08,0 12px 26px rgba(0,14,11,.55);transition:transform .08s,box-shadow .08s}
 .go:active{transform:translateY(4px);box-shadow:0 1px 0 #a96f08,0 4px 12px rgba(0,14,11,.55)}
 .go[disabled]{background:#2c665a;color:#d6e4dc;box-shadow:none;font:500 18px/1 var(--voice)}
-#memory{margin-top:auto;display:flex;gap:4px 14px;flex-wrap:wrap;justify-content:center;align-items:center;font-size:16px;text-shadow:0 1px 4px #02201b}
+#who{margin-top:auto;font-size:17px;max-width:100%;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 4px #02201b}
+#memory{display:flex;gap:4px 14px;flex-wrap:wrap;justify-content:center;align-items:center;font-size:16px;text-shadow:0 1px 4px #02201b}
 .link{min-height:44px;padding:0 6px;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
 
 #mute{position:absolute;z-index:6;top:calc(var(--top) + 6px);right:6px;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;background:rgba(3,30,25,.55)}
@@ -89,7 +100,7 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 
 /* bottom of the stage */
 #hud{position:absolute;z-index:3;inset:auto 0 0;padding:0 12px calc(var(--bottom) + 8px);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;max-width:560px;margin-inline:auto;opacity:0;transition:opacity .4s;pointer-events:none}
-#hud.on{opacity:1}
+#hud.on{opacity:1}#hud:not(.on) #peek{pointer-events:none}
 #hearts{display:flex;flex-wrap:wrap;gap:3px;max-width:104px}
 #hearts svg{width:30px;height:28px;transition:transform .25s,opacity .25s}
 #hearts svg.off{opacity:.26}#hearts svg.beat{animation:thud .45s}
@@ -130,6 +141,21 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 #report details{margin-top:26px;font-size:17px;line-height:1.5}#report details p{margin-top:10px}#report summary{min-height:44px;display:flex;align-items:center;cursor:pointer;text-decoration:underline;text-underline-offset:4px}
 #pause{position:absolute;z-index:8;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;text-align:center;background:rgba(3,24,20,.82)}
 #pause h2{font:700 72px/.85 var(--poster)}
+
+/* players and accounts */
+#panel{margin:auto;width:min(94vw,440px);max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;padding:20px 22px 24px;border:0;color:var(--ivory);background:#0a2f29;box-shadow:inset 0 0 0 2px var(--gold),0 18px 50px rgba(0,8,6,.7);animation:up .25s ease-out}
+#panel::backdrop{background:rgba(3,24,20,.78)}
+#panel header{display:flex;justify-content:space-between;align-items:center}
+#panel h2{font:700 52px/.9 var(--poster)}#panel h3{margin:22px 0 4px;font:700 34px/.9 var(--poster);color:var(--sun)}#panel p{font-size:16px;overflow-wrap:anywhere}
+#list{display:grid;gap:6px;margin:12px 0}
+#list button{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px;padding:4px 14px;text-align:start;background:#12463c}
+#list button b{overflow:hidden;text-overflow:ellipsis}#list button span{flex:none;font-size:15px}
+#list button[aria-pressed=true]{background:var(--ivory);color:var(--ink)}
+#panel input{width:100%;min-height:46px;margin-top:8px;padding:0 12px;font:inherit;color:var(--ink);background:var(--ivory);border:0;border-radius:0}
+#panel input:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+#panel .row{display:flex;flex-wrap:wrap;gap:0 14px}#panel .link{overflow-wrap:anywhere;text-align:start}
+#panel .go{width:100%;min-height:50px;margin-top:12px;font-size:30px}
+#status{min-height:1.4em;margin-top:8px;color:#ffd9a0}
 @media (min-aspect-ratio:3/4){h1.marquee{font-size:min(17.5vw,31vh)}h1.marquee span{display:inline}h1.marquee span:first-child{font-size:1em}#title{padding-top:calc(var(--top) + 9vh)}#title p{max-width:30em}#card{padding-bottom:12vh}#card h2{font-size:min(15vw,24vh)}#voice{top:calc(var(--top) + 7vh)}}
 @media (max-height:480px){#peek{width:54px;height:54px}#peek svg{width:30px;height:30px}#hud{padding-bottom:calc(var(--bottom) + 3px)}#hearts svg{width:22px;height:21px}#hearts{max-width:160px}#strings b{font-size:38px}#strings svg{width:24px;height:30px}.pop b{font-size:46px}.pop.mid b{font-size:54px}.pop.big b{font-size:66px}.pop i,.pop.big i{font-size:22px}#title{padding-top:2vh}h1.marquee{font-size:34vh}#title p{margin-top:1vh;font-size:16px}.go{min-height:46px;margin-top:1vh}#slip{bottom:calc(var(--bottom) + 8px)}}
 @media (max-width:379px){#title{padding-top:calc(var(--top) + 9vh)}#title p{font-size:17px}#memory{font-size:15px;column-gap:8px}}
@@ -147,6 +173,7 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
     <h1 class="marquee" aria-label="Out of Character"><span>Out of</span> <span>Char<i>a</i>cter</span></h1>
     <p>The puppeteer is a real neural network that learns your habits as you play. Whatever you do, don’t be yourself.</p>
     <button class="go" id="go" disabled>Setting the stage…</button>
+    <button class="link" id="who">Player</button>
     <div id="memory" hidden><span id="remembers"></span><button class="link" id="wipe">Wipe his memory</button></div>
   </div>
 
@@ -164,10 +191,29 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
   <div id="report" hidden></div>
   <div id="pause" hidden><h2>Intermission</h2><button class="go" id="resume">Continue</button></div>
 </div>
+
+<dialog id="panel" aria-labelledby="players">
+  <header><h2 id="players">Players</h2><button class="link" id="close">Done</button></header>
+  <p>He keeps a separate memory of each player.</p>
+  <div id="list"></div>
+  <input id="name" maxlength="24" autocomplete="off" aria-label="Player name" placeholder="Name">
+  <div class="row"><button class="link" id="add">Add new player</button><button class="link" id="rename">Rename current</button><button class="link" id="drop">Delete player</button></div>
+  <h3>Account</h3>
+  <form id="in">
+    <p>Optional. Sign in to have your players on every device.</p>
+    <button type="button" class="go" id="google">Continue with Google</button>
+    <input id="email" type="email" autocomplete="email" aria-label="Email" placeholder="Email">
+    <input id="pass" type="password" autocomplete="current-password" aria-label="Password" placeholder="Password">
+    <div class="row"><button class="link" id="enter">Sign in</button><button type="button" class="link" id="up">Create account</button><button type="button" class="link" id="forgot">Forgot password</button></div>
+  </form>
+  <div id="out" hidden><p id="mail"></p><button class="link" id="leave">Sign out</button></div>
+  <p id="status" role="status"></p>
+</dialog>
+
 <script type="module" src="main.js"></script>
 <script>
 // If the 3D library cannot be reached, say so instead of waiting forever.
-addEventListener('error', e => { if (e.target && e.target.tagName === 'SCRIPT') fail(); }, true);
+addEventListener('error', e => { if (e.target && e.target.tagName === 'SCRIPT' && !/^https:\/\/(www\.googletagmanager|apis\.google)\.com\//.test(e.target.src)) fail(); }, true);
 function fail() { const b = document.getElementById('go'); if (!b || !b.disabled) return; b.disabled = false; b.textContent = 'Try again'; b.onclick = () => location.reload(); document.querySelector('#title p').textContent = 'The stage didn’t load. Check your internet connection and try again.'; }
 setTimeout(() => { if (!window.stageReady) fail(); }, 25000);
 </script>

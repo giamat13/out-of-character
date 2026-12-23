@@ -1,0 +1,22 @@
+{
+  "name": "Out of Character",
+  "short_name": "Out of Character",
+  "description": "The puppeteer is a real neural network that learns your habits as you play. Whatever you do, don’t be yourself.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#062620",
+  "theme_color": "#0b3b33",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

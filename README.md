@@ -6,7 +6,7 @@ A 3D puppet-theatre game for the browser. You are a small wooden puppet. The gia
 
 Whatever you do, don't be yourself.
 
-**[Play it here](https://giamat13.github.io/out-of-character/)**
+**[Play it here](https://outofcharacter.giamat13.com/)**
 
 <img src="screenshots/title.jpg" width="260" alt="Title screen"> <img src="screenshots/surprise.jpg" width="260" alt="A surprising move snaps his strings">
 

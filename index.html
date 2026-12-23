@@ -9,8 +9,6 @@
 <script>
 window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}
 gtag('js',new Date());gtag('config','G-D3R990GXBV');
-// Which button was pressed. Player names and emails are never sent: buttons that show one have an id or data-ga.
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button,summary');if(b)gtag('event','button_click',{button:b.dataset.ga||b.id||b.textContent.trim().slice(0,40)})},true);
 </script>
 <link rel="canonical" href="https://outofcharacter.giamat13.com/">
 <meta property="og:type" content="website">
@@ -32,6 +30,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 <link rel="modulepreload" href="giant.js">
 <link rel="modulepreload" href="insights.js">
 <link rel="modulepreload" href="lines.js">
+<link rel="modulepreload" href="log.js">
 <link rel="modulepreload" href="main.js">
 <link rel="modulepreload" href="mind.js">
 <link rel="modulepreload" href="players.js">
@@ -208,6 +207,7 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
   </form>
   <div id="out" hidden><p id="mail"></p><button class="link" id="leave">Sign out</button></div>
   <p id="status" role="status"></p>
+  <p>Moves and button presses are logged to improve the game, without names or emails.</p>
 </dialog>
 
 <script type="module" src="main.js"></script>

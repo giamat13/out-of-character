@@ -9,6 +9,7 @@ import { laneX } from './theatre.js';
 import * as say_ from './lines.js';
 import { Players } from './players.js';
 import * as account from './account.js';
+import { log, flush } from './log.js';
 
 const $ = id => document.getElementById(id);
 const el = { game: $('game'), title: $('title'), go: $('go'), voice: $('voice'), slip: $('slip'), card: $('card'), hud: $('hud'), hearts: $('hearts'), peek: $('peek'), strings: $('strings'), odds: $('odds'), pops: $('pops'), flash: $('flash'), report: $('report'), pause: $('pause'), mute: $('mute') };
@@ -160,8 +161,8 @@ async function scene(fn, ...a) { G.run++; G.timers = []; G.tap = null; G.answer 
 const alive = id => { if (id !== G.run) throw 'cut'; };
 
 async function opening(id) {
-  G.mode = 'show'; store.games++; const back = store.moves > 12;
-  el.title.classList.add('gone'); $('mute').hidden = false; duel = window.game.duel = new Duel(brain, (n, x) => MOODS[n] && MOODS[n](x)); G.act = 0; G.mercy = 0;
+  G.mode = 'show'; store.games++; const back = store.moves > 12; log('game', { games: store.games, wins: store.wins, moves: store.moves });
+  el.title.classList.add('gone'); $('mute').hidden = false; duel = window.game.duel = new Duel(brain, (n, x) => { log(n, x); MOODS[n] && MOODS[n](x); }); G.act = 0; G.mercy = 0;
   stage.mend(); stage.free = 0; stage.look.openTo = 0; stage.look.open = 0; stage.rise = 0; stage.setAct(0); stage.puppet.mood = 'oh'; stage.sure = 0;
   sound.play('claps', { gain: 0.4, hall: 0.5 }); await tween(0.55, k => { stage.puppet.sit = 1 - k; stage.puppet.x = stage.puppet.from = stage.puppet.to = (laneX(1.5 - 0.5 * k)) / 1.22; }); alive(id);
   stage.goto('play', 1.8); stage.curtains(1, 0.75); await wait(1.1); alive(id);
@@ -173,7 +174,7 @@ async function opening(id) {
 }
 
 async function begin(id, act) {
-  G.act = act; stage.goto('play', 1.1); stage.look.openTo = 1; stage.puppet.mood = 'flat'; stage.look.moodTo = 0.2; duel.lane = 1; stage.put(1);
+  log('act', { act, mercy: G.mercy }); G.act = act; stage.goto('play', 1.1); stage.look.openTo = 1; stage.puppet.mood = 'flat'; stage.look.moodTo = 0.2; duel.lane = 1; stage.put(1);
   await wait(0.35); alive(id); stage.hold(1); for (let i = 0; i < 4; i++) after(i * 0.07, () => sound.play('snap', { gain: 0.35, rate: 0.6 + i * 0.05, hall: 0.4 })); await wait(0.75); alive(id);
   duel.startAct(act, { practice: act === 0 && !store.seen.move, mercy: G.mercy }); hud(); el.hud.classList.add('on'); sound.level = 0;
   if (act === 0) whisper('move'); if (act === 1) whisper('shut', 5); if (act === 2) whisper('bare', 5);
@@ -215,6 +216,7 @@ function report(won) {
   G.mode = 'report'; store.seen.done = 1; keep();
   const L = duel.log, s = L.filter(e => !e.peek), right = s.filter(e => e.all.indexOf(Math.max(...e.all)) === e.lane).length, share = s.length ? right / s.length : 0;
   const q = accuracy(L).map(x => x * 100), top = Math.max(50, ...q) * 1.12, best = L.filter(e => !e.hit).sort((a, b) => a.p - b.p)[0], know = insights(brain.history).slice(0, 3);
+  log('report', { won, act: G.act, strikes: s.length, share, steps: brain.steps }); flush();
   const R = el.report; R.hidden = false; R.scrollTop = 0; R.textContent = '';
   const add = (tag, text, parent = R, cls) => { const o = document.createElement(tag); if (text) o.textContent = text; if (cls) o.className = cls; parent.append(o); return o; };
   const top_ = add('h2', won ? '' : 'Predictable'); if (won) { top_.className = 'marquee'; top_.setAttribute('aria-label', say_.NAME); top_.innerHTML = say_.MARQUEE; }
@@ -250,7 +252,7 @@ function upload(p) { const u = user; if (!u || (p.uid && p.uid !== u.uid)) retur
 function change(p) { keep(); players.now = p; players.save(); refresh(); }
 function refresh() { const quiet = store.quiet; recall(); store.quiet = quiet; kept = pack_(); G.first = !store.seen.done; memory(); drawPanel(); }
 async function onUser(u) {
-  user = u; players.signedIn = !!u; players.save(); drawPanel(); if (!u) return;
+  if (!!u !== !!user) log(u ? 'signed_in' : 'signed_out'); user = u; players.signedIn = !!u; players.save(); drawPanel(); if (!u) return;
   try {
     const cloud = await account.pull(u.uid); if (user !== u) return;
     keep(); const p = players.now, at = p.at, todo = players.merge(cloud, u.uid, G.mode === 'show' || G.mode === 'paused');
@@ -334,10 +336,10 @@ const hot = window.claude?.hot; hot?.snapshot?.(() => { keep(); return { brain: 
 function raise(d) {
   if (d && d.brain && !store.moves && brain.load(d.brain)) { store.brain = d.brain; store.moves = d.moves | 0; store.wins = d.wins | 0; }
   requestAnimationFrame(() => requestAnimationFrame(() => {
-    try { stage = new Stage($('view')); } catch (e) { $('title').querySelector('p').textContent = 'This browser can’t show 3D, and the stage needs it. Try opening the page in another browser.'; el.go.hidden = true; window.stageReady = true; return; }
+    try { stage = new Stage($('view')); } catch (e) { log('no_3d', { text: e.message, browser: navigator.userAgent }); flush(); $('title').querySelector('p').textContent = 'This browser can’t show 3D, and the stage needs it. Try opening the page in another browser.'; el.go.hidden = true; window.stageReady = true; return; }
     window.game = { G, stage, sound, brain, duel, get store() { return store; }, press, usePeek, view, insights };
     stage.warm(); stage.puppet.sit = 1; stage.puppet.mood = 'smile'; stage.put(1.5); G.mode = 'title'; prev = performance.now(); stage.frame(0.016, view); el.game.classList.add('lit');
-    el.go.disabled = false; el.go.textContent = 'Play'; memory(); window.stageReady = true; requestAnimationFrame(loop);
+    el.go.disabled = false; el.go.textContent = 'Play'; memory(); log('ready', { width: innerWidth, height: innerHeight, touch: matchMedia('(pointer:coarse)').matches, browser: navigator.userAgent, players: players.list.length, moves: store.moves }); window.stageReady = true; requestAnimationFrame(loop);
   }));
 }
 if (hot?.ready) hot.ready(raise); else raise(hot?.data);

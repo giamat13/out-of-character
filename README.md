@@ -26,6 +26,7 @@ Whatever you do, don't be yourself.
 - **Players.** He keeps a separate memory of each player, in your browser's local storage.
 - **Accounts** (`account.js`) are optional. If you sign in, your players are also saved in Firebase, so you have them on every device. `firestore.rules` lets each account reach only its own players.
 - **Analytics.** The site uses Google Analytics to count visits and button presses. It is never sent player names or emails.
+- **Logs** (`log.js`). On the live site, moves, button presses and errors are saved in Firebase, without names or emails. Only the owner can read them.
 
 There is nothing to install or build. The files are plain JavaScript modules, so the page needs a web server. To run it locally:
 
